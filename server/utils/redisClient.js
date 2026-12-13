@@ -1,14 +1,6 @@
-import { createClient } from "redis";
 import ENV from "../config/env.js";
+import { createSafeRedisClient } from "./createSafeRedisClient.js";
 
-const redisClient = createClient({
-  url: ENV.REDIS_URL,
-});
-
-redisClient.on("error", (err) => {
-  console.error("Redis error:", err);
-});
-
-await redisClient.connect();
+const redisClient = await createSafeRedisClient(ENV.REDIS_URL, "Redis (User)");
 
 export default redisClient;
