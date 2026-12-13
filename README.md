@@ -23,6 +23,8 @@
 
 ---
 
+<img src="./quickeats_arch.png" alt="QuickEats Architecture Diagram" width="100%">
+
 ## 📖 Table of Contents
 
 - [Overview](#-overview)
