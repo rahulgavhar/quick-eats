@@ -28,12 +28,14 @@ import userRouter from './routes/user.routes.js';
 import restaurantRouter from './routes/restaurant.routes.js';
 import itemRouter from './routes/item.routes.js';
 import orderRouter from './routes/order.routes.js';
+import agentRouter from './routes/agent.routes.js';
 
 app.use('/api/orders', orderRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/user', userRouter);
 app.use('/api/restaurants', restaurantRouter);
 app.use('/api/items', itemRouter);
+app.use('/api/agent', agentRouter);
 
 
 

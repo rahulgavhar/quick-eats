@@ -1,12 +1,14 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback, useMemo } from "react";
 import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { MdRefresh } from "react-icons/md";
+import { Sparkles, AlertTriangle } from "lucide-react";
 import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { toast } from "react-toastify";
+import OrderSupportAssistant from "../components/User/OrderSupportAssistant";
 
 // Fix for default marker icon in React-Leaflet
 delete L.Icon.Default.prototype._getIconUrl;
@@ -34,6 +36,15 @@ const MyOrders = () => {
   const [otp, setOtp] = useState("");
   const [verifyingOtp, setVerifyingOtp] = useState(false);
   const [deliveryBoyLocation, setDeliveryBoyLocation] = useState({});
+  const [supportOpen, setSupportOpen] = useState(false);
+  const [focusedOrderId, setFocusedOrderId] = useState(null);
+  const [supportExternalQuery, setSupportExternalQuery] = useState(null);
+  const [nowTs, setNowTs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const t = setInterval(() => setNowTs(Date.now()), 60000);
+    return () => clearInterval(t);
+  }, []);
 
   const apiURL = import.meta.env.VITE_API_URL;
   const isOwner = userData?.role === "owner";
@@ -213,6 +224,38 @@ const MyOrders = () => {
     (order) => order.status === "Out for Delivery"
   );
 
+  // Proactive delay detection for active customer orders
+  const delayedActiveOrder = useMemo(() => {
+    if (isOwner) return null;
+    return allOrders.find((order) => {
+      if (["Delivered", "Cancelled"].includes(order.status)) return false;
+      const mins = Math.round(
+        (nowTs - new Date(order.createdAt).getTime()) / 60000
+      );
+      if (order.status === "Pending" && mins > 15) return true;
+      if (order.status === "Preparing" && mins > 30) return true;
+      if (order.status === "Out for Delivery" && mins > 45) return true;
+      return false;
+    });
+  }, [allOrders, isOwner, nowTs]);
+
+  const openOrderSupport = useCallback((orderId, promptText) => {
+    setFocusedOrderId(orderId || null);
+    if (promptText) {
+      setSupportExternalQuery({
+        orderId: orderId || null,
+        text: promptText,
+        ts: Date.now(),
+      });
+    } else {
+      setSupportOpen(true);
+    }
+  }, []);
+
+  const clearSupportExternalQuery = useCallback(() => {
+    setSupportExternalQuery(null);
+  }, []);
+
   // Fetch delivery boy location for orders that are out for delivery
   useEffect(() => {
     // Only fetch delivery boy location after orders are loaded
@@ -349,6 +392,16 @@ const MyOrders = () => {
               </div>
             </div>
             <div className="flex items-center gap-3">
+              {!isOwner && (
+                <button
+                  type="button"
+                  onClick={() => openOrderSupport(null)}
+                  className="px-3.5 py-2 rounded-full text-xs sm:text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white flex items-center gap-1.5 transition cursor-pointer"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  <span className="hidden sm:inline">AI Order Help</span>
+                </button>
+              )}
               <button
                 onClick={handleRefresh}
                 disabled={refreshing}
@@ -428,6 +481,41 @@ const MyOrders = () => {
 
       {/* Main Content */}
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Proactive Delay Alert Banner */}
+        {!isOwner && delayedActiveOrder && (
+          <div
+            className={`mb-6 p-4 rounded-xl border-l-4 border-amber-500 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+              mode === "dark"
+                ? "bg-amber-950/30 text-amber-200"
+                : "bg-amber-50 text-amber-900"
+            }`}
+          >
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
+              <div className="text-sm">
+                <p className="font-bold">
+                  Order #{delayedActiveOrder._id.slice(-8).toUpperCase()} is taking longer than usual
+                </p>
+                <p className="opacity-85 text-xs sm:text-sm">
+                  Currently "{delayedActiveOrder.status}" at {delayedActiveOrder.restaurantName}. Check live ETA, rider dispatch, or cancellation options.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                openOrderSupport(
+                  delayedActiveOrder._id,
+                  "Why is my order taking long and what are my options?"
+                )
+              }
+              className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-bold shrink-0 cursor-pointer transition"
+            >
+              Check with AI
+            </button>
+          </div>
+        )}
+
         {orders.length === 0 ? (
           <div
             className={`text-center py-16 rounded-xl transition-colors duration-300 ${
@@ -630,8 +718,30 @@ const MyOrders = () => {
                     </div>
                   </div>
 
-                  {/* Expand Icon */}
-                  <div className="flex justify-end mt-4">
+                  {/* Expand Icon + Customer AI Help Trigger */}
+                  <div className="flex justify-between items-center mt-4">
+                    {!isOwner ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openOrderSupport(
+                            order._id,
+                            `Check live status, ETA, and support options for order #${order._id.slice(-8).toUpperCase()}`
+                          );
+                        }}
+                        className={`text-xs font-semibold px-3 py-1.5 rounded-full flex items-center gap-1.5 transition cursor-pointer ${
+                          mode === "dark"
+                            ? "bg-blue-900/40 text-blue-300 hover:bg-blue-900/70 border border-blue-700/50"
+                            : "bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200"
+                        }`}
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                        Ask AI Support
+                      </button>
+                    ) : (
+                      <span />
+                    )}
                     <svg
                       className={`w-6 h-6 transition-transform duration-300 ${
                         expandedOrder === order._id ? "rotate-180" : ""
@@ -1054,6 +1164,18 @@ const MyOrders = () => {
           </div>
         )}
       </div>
+
+      {/* Customer Order Support & Live Delivery Assistant */}
+      {!isOwner && (
+        <OrderSupportAssistant
+          isOpen={supportOpen}
+          setIsOpen={setSupportOpen}
+          focusedOrderId={focusedOrderId}
+          externalQuery={supportExternalQuery}
+          onClearExternalQuery={clearSupportExternalQuery}
+          onOrderUpdated={fetchOrders}
+        />
+      )}
     </div>
   );
 };

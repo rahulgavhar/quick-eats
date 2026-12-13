@@ -97,17 +97,17 @@ const userSlice = createSlice({
     addOrIncrementCartItem: (state, action) => {
       const { id, restaurantId } = action.payload || {};
       if (!id || !restaurantId) return;
+      const quantity =
+        action.payload.quantity && action.payload.quantity > 0
+          ? action.payload.quantity
+          : 1;
       const idx = state.cartItems.findIndex(
         (i) => i.id === id && i.restaurantId === restaurantId
       );
       if (idx >= 0) {
         state.cartItems[idx].quantity =
-          (state.cartItems[idx].quantity || 1) + 1;
+          (state.cartItems[idx].quantity || 1) + quantity;
       } else {
-        const quantity =
-          action.payload.quantity && action.payload.quantity > 0
-            ? action.payload.quantity
-            : 1;
         state.cartItems.push({ ...action.payload, quantity });
       }
     },

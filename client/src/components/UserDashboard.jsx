@@ -21,6 +21,8 @@ import useSearchItems from "../hooks/useSearchItems";
 import { toast } from "react-toastify";
 import SearchedItems from "./User/SearchedItems";
 import SampleItems from "./User/SampleItems";
+import MoodDiscoveryBar from "./User/MoodDiscoveryBar";
+import FoodAgentWidget from "./User/FoodAgentWidget";
 import BeatLoader from "react-spinners/BeatLoader";
 import Popup from "reactjs-popup";
 import { useNavigate } from "react-router-dom";
@@ -49,6 +51,8 @@ const UserDashboard = ({
   const [currentSuggestionIndex, setCurrentSuggestionIndex] = useState(0);
   const [showProfileDropdown, setShowProfileDropdown] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
+  const [agentOpen, setAgentOpen] = useState(false);
+  const [agentExternalRequest, setAgentExternalRequest] = useState(null);
   const dropdownRef = useRef(null);
   const developer_coords = useSelector((state) => state.user.developer_coords);
 
@@ -184,6 +188,33 @@ const UserDashboard = ({
     );
   };
 
+  const addCartBundle = (items = []) => {
+    items.forEach((item) => {
+      dispatch(
+        userSliceActions.addOrIncrementCartItem({
+          ...item,
+          id: item.id || item._id,
+          _id: item._id || item.id,
+          restaurantId: item.restaurantId,
+          restaurantName: item.restaurantName || "Restaurant",
+          quantity: item.quantity || 1,
+        })
+      );
+    });
+  };
+
+  const handleOpenAgent = useCallback((reqPayload) => {
+    if (!reqPayload || (!reqPayload.text && !reqPayload.mood)) {
+      setAgentOpen(true);
+      return;
+    }
+    setAgentExternalRequest({ ...reqPayload, ts: Date.now() });
+  }, []);
+
+  const clearAgentExternalRequest = useCallback(() => {
+    setAgentExternalRequest(null);
+  }, []);
+
   const removeFromCart = (foodId, restaurantId) => {
     dispatch(userSliceActions.removeCartItem({ id: foodId, restaurantId }));
   };
@@ -306,7 +337,17 @@ const UserDashboard = ({
               currentSuggestionIndex={currentSuggestionIndex}
               locationName={locationName}
               setSelectedRestaurant={setSelectedRestaurant}
+              onAskAgent={handleOpenAgent}
             />
+
+            {!selectedRestaurant && (
+              <MoodDiscoveryBar
+                allRestaurants={allRestaurants}
+                radius={radius}
+                addToCart={addToCart}
+                onOpenAgentWithMood={(mood) => handleOpenAgent({ mood })}
+              />
+            )}
 
             {!selectedRestaurant && (
               <>
@@ -767,6 +808,22 @@ const UserDashboard = ({
           </>
         )}
       </div>
+
+      {/* AI Food Concierge Widget */}
+      <FoodAgentWidget
+        isOpen={agentOpen}
+        setIsOpen={setAgentOpen}
+        externalRequest={agentExternalRequest}
+        onClearExternalRequest={clearAgentExternalRequest}
+        allRestaurants={allRestaurants}
+        radius={radius}
+        onAddSingleItem={addToCart}
+        onAddCartBundle={addCartBundle}
+        onGoToCheckout={() => {
+          setAgentOpen(false);
+          navigate("/checkout");
+        }}
+      />
 
       {/* Footer */}
       <Footer />

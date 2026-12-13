@@ -1,10 +1,11 @@
 import React, { useState } from "react";
 import { MdClose, MdEdit, MdDelete, MdAdd } from "react-icons/md";
+import { Sparkles } from "lucide-react";
 import { useSelector } from "react-redux";
 import AddRestaurantForm from "./AddRestaurantForm";
 import AddItemForm from "./AddItemForm";
 
-const ManageRestaurant = ({ restaurant, onClose, onAddItem, onUpdateItem, onDeleteItem, onEdit }) => {
+const ManageRestaurant = ({ restaurant, onClose, onAddItem, onUpdateItem, onDeleteItem, onEdit, onOpenMenuDigitizer }) => {
   const { mode } = useSelector((state) => state.theme);
   const [editingItem, setEditingItem] = useState(null);
   const [showAddRestaurantForm, setShowAddRestaurantForm] = useState(false);
@@ -95,21 +96,36 @@ const ManageRestaurant = ({ restaurant, onClose, onAddItem, onUpdateItem, onDele
 
           {/* Menu Items */}
           <div>
-            <div className="flex justify-between items-center mb-4">
+            <div className="flex flex-wrap justify-between items-center gap-2 mb-4">
               <h3 className="font-semibold text-lg">Menu Items ({restaurant.items?.length || 0})</h3>
-              <button
-                onClick={() => {
-                  setEditingItem(null);
-                  setShowAddItemForm(true);
-                }}
-                className={`px-4 py-2 rounded-lg font-semibold transition flex items-center gap-2 ${
-                  mode === "dark"
-                    ? "bg-green-600 text-white hover:bg-green-700"
-                    : "bg-green-500 text-white hover:bg-green-600"
-                }`}
-              >
-                <MdAdd size={18} /> Add Item
-              </button>
+              <div className="flex items-center gap-2">
+                {onOpenMenuDigitizer && (
+                  <button
+                    type="button"
+                    onClick={onOpenMenuDigitizer}
+                    className={`px-3.5 py-2 rounded-lg font-semibold transition flex items-center gap-1.5 text-sm cursor-pointer ${
+                      mode === "dark"
+                        ? "bg-emerald-700 text-white hover:bg-emerald-600"
+                        : "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
+                    }`}
+                  >
+                    <Sparkles size={16} /> Scan Menu
+                  </button>
+                )}
+                <button
+                  onClick={() => {
+                    setEditingItem(null);
+                    setShowAddItemForm(true);
+                  }}
+                  className={`px-4 py-2 rounded-lg font-semibold transition flex items-center gap-2 ${
+                    mode === "dark"
+                      ? "bg-green-600 text-white hover:bg-green-700"
+                      : "bg-green-500 text-white hover:bg-green-600"
+                  }`}
+                >
+                  <MdAdd size={18} /> Add Item
+                </button>
+              </div>
             </div>
 
             {restaurant.items && restaurant.items.length > 0 ? (

@@ -12,7 +12,9 @@ import RestaurantOverview from "./Owner/RestaurantOverview";
 import AddRestaurantForm from "./Owner/AddRestaurantForm";
 import AddItemForm from "./Owner/AddItemForm";
 import ManageRestaurant from "./Owner/ManageRestaurant";
+import MenuDigitizerModal from "./Owner/MenuDigitizerModal";
 import Footer from "./General/Footer";
+import { Sparkles } from "lucide-react";
 import { toast } from "react-toastify";
 import Loader from "./General/Loader";
 
@@ -31,6 +33,7 @@ const OwnerDashboard = () => {
   const [showAddRestaurant, setShowAddRestaurant] = useState(false);
   const [showAddItem, setShowAddItem] = useState(false);
   const [showManageRestaurant, setShowManageRestaurant] = useState(false);
+  const [showMenuDigitizer, setShowMenuDigitizer] = useState(false);
   const [loading, setLoading] = useState(false);
   const dropdownRef = useRef(null);
 
@@ -332,6 +335,18 @@ const OwnerDashboard = () => {
     toast.success("Item updated successfully");
   };
 
+  // Handle bulk items imported via AI Menu Digitizer
+  const handleDigitizedItemsSaved = (newItems = []) => {
+    if (!restaurant || newItems.length === 0) return;
+    setRestaurant((prev) => ({
+      ...prev,
+      items: [...(prev?.items || []), ...newItems],
+    }));
+    newItems.forEach((item) => {
+      dispatch(ownerSliceActions.addItemToRestaurant(item));
+    });
+  };
+
   return (
     <div
       className={`min-h-screen transition-colors duration-300 ${
@@ -439,6 +454,43 @@ const OwnerDashboard = () => {
           </div>
         )}
 
+        {/* AI Menu Digitization Quick Action */}
+        {restaurant && (
+          <div
+            className={`mb-8 p-6 rounded-xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 transition-colors duration-300 ${
+              mode === "dark"
+                ? "bg-gray-800 border-green-700/50"
+                : "bg-linear-to-r from-green-50 to-teal-50 border-green-200"
+            }`}
+          >
+            <div className="flex items-start gap-3">
+              <div className="p-2.5 rounded-xl bg-green-500 text-white shrink-0">
+                <Sparkles className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold">
+                  AI Menu Digitization & Auto-Cataloging
+                </h3>
+                <p
+                  className={`text-sm ${
+                    mode === "dark" ? "text-gray-300" : "text-gray-600"
+                  }`}
+                >
+                  Upload a menu card photo or paste menu text to automatically extract dishes, prices, Veg/Non-Veg tags, and categories—then review before importing.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowMenuDigitizer(true)}
+              className="px-5 py-2.5 rounded-xl font-bold text-sm bg-green-600 hover:bg-green-700 text-white flex items-center gap-2 shrink-0 transition cursor-pointer"
+            >
+              <Sparkles className="w-4 h-4" />
+              Scan Menu with AI
+            </button>
+          </div>
+        )}
+
         {/* Get Started Section */}
         {!restaurant && (
           <div
@@ -503,6 +555,18 @@ const OwnerDashboard = () => {
           }}
           onUpdateItem={handleUpdateItem}
           onDeleteItem={handleDeleteItem}
+          onOpenMenuDigitizer={() => {
+            setShowManageRestaurant(false);
+            setShowMenuDigitizer(true);
+          }}
+        />
+      )}
+
+      {showMenuDigitizer && restaurant && (
+        <MenuDigitizerModal
+          restaurant={restaurant}
+          onClose={() => setShowMenuDigitizer(false)}
+          onItemsSaved={handleDigitizedItemsSaved}
         />
       )}
     </div>

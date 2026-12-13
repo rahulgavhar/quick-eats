@@ -1,11 +1,44 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { MdLocationOn } from "react-icons/md";
 import { useSelector } from "react-redux";
+import { Mic, MicOff, Sparkles } from "lucide-react";
+import { toast } from "react-toastify";
+import useVoiceInput from "../../hooks/useVoiceInput";
 
-const SearchBar = ({ setSearchCategory, setSearchName, foodSuggestions, currentSuggestionIndex, locationName, setSelectedRestaurant }) => {
+const SearchBar = ({
+  setSearchCategory,
+  setSearchName,
+  foodSuggestions,
+  currentSuggestionIndex,
+  locationName,
+  setSelectedRestaurant,
+  onAskAgent,
+}) => {
   const { mode } = useSelector((state) => state.theme);
   const [localSearch, setLocalSearch] = useState("");
   const [localCategory, setLocalCategory] = useState("All");
+
+  const {
+    isSupported: voiceSupported,
+    isListening,
+    interimTranscript,
+    voiceError,
+    startListening,
+    stopListening,
+  } = useVoiceInput({
+    onFinalTranscript: (transcript) => {
+      setLocalSearch(transcript);
+      if (onAskAgent) {
+        onAskAgent({ text: transcript, inputMode: "voice" });
+      }
+    },
+  });
+
+  useEffect(() => {
+    if (voiceError) {
+      toast.error(voiceError);
+    }
+  }, [voiceError]);
 
   const categories = [
     "All",
@@ -54,8 +87,12 @@ const SearchBar = ({ setSearchCategory, setSearchName, foodSuggestions, currentS
           {/* Food Search Section */}
           <input
             type="text"
-            placeholder={`Search ${foodSuggestions[currentSuggestionIndex]}...`}
-            value={localSearch}
+            placeholder={
+              isListening
+                ? interimTranscript || "Listening... speak your craving"
+                : `Search ${foodSuggestions[currentSuggestionIndex]} or ask AI...`
+            }
+            value={isListening && interimTranscript ? interimTranscript : localSearch}
             onChange={(e) => setLocalSearch(e.target.value)}
             className={`border-none flex-1 px-4 py-4 focus:outline-none text-lg transition-colors duration-300 ${
               mode === "dark"
@@ -63,6 +100,25 @@ const SearchBar = ({ setSearchCategory, setSearchName, foodSuggestions, currentS
                 : "bg-white text-gray-900 placeholder-gray-500"
             }`}
           />
+
+          {/* Voice Ordering Mic Button */}
+          {voiceSupported && (
+            <button
+              type="button"
+              onClick={isListening ? stopListening : startListening}
+              className={`px-3.5 py-3 flex items-center justify-center transition-colors duration-200 cursor-pointer ${
+                isListening
+                  ? "bg-red-500 text-white animate-pulse"
+                  : mode === "dark"
+                  ? "bg-gray-800 text-gray-300 hover:text-green-400"
+                  : "bg-white text-gray-600 hover:text-green-600"
+              }`}
+              title={isListening ? "Stop listening" : "Voice Order / Search"}
+              aria-label="Voice Order"
+            >
+              {isListening ? <MicOff size={20} /> : <Mic size={20} />}
+            </button>
+          )}
 
           {/* Category Dropdown */}
           <select
@@ -80,6 +136,28 @@ const SearchBar = ({ setSearchCategory, setSearchName, foodSuggestions, currentS
               </option>
             ))}
           </select>
+
+          {/* Ask AI Button */}
+          {onAskAgent && (
+            <button
+              type="button"
+              onClick={() =>
+                onAskAgent({
+                  text: localSearch.trim(),
+                  inputMode: "text",
+                })
+              }
+              className={`px-4 py-4 font-semibold flex items-center justify-center gap-1.5 transition-colors duration-300 cursor-pointer ${
+                mode === "dark"
+                  ? "bg-emerald-700 hover:bg-emerald-600 text-white"
+                  : "bg-emerald-100 hover:bg-emerald-200 text-emerald-800"
+              }`}
+              title="Ask AI Food Concierge"
+            >
+              <Sparkles size={18} />
+              <span className="hidden md:inline">Ask AI</span>
+            </button>
+          )}
 
           {/* Search Button */}
           <button

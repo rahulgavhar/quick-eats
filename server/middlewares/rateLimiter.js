@@ -38,3 +38,16 @@ export const passwordResetRateLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
 });
+
+export const agentRateLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000, // 10 minutes
+  max: 40, // limit each user/IP to 40 AI discovery requests per 10 minutes
+  keyGenerator: (req) => {
+    return req.userId ?? ipKeyGenerator(req);
+  },
+  message: {
+    message: "Too many AI discovery requests. Please wait a moment and try again.",
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
